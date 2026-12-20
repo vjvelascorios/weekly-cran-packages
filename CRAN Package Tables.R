@@ -2,12 +2,15 @@
 rm(list = ls())
 options(timeout = 300)
 print(getwd())
-# if (require("pacman")) {
-# install.packages("pacman")
-# }
 
-pacman::p_load(readr, rvest, janitor, tableHTML, dplyr)
-# webshot::install_phantomjs()
+# Las dependencias se instalan en el workflow (automaticrun.yml), no aqui.
+# library() falla de inmediato y con un error claro si algo no cargo,
+# a diferencia de pacman::p_load(), que solo avisa y deja seguir el script
+# hasta que truena mas adelante con un error confuso.
+library(readr)
+library(rvest)
+library(janitor)
+library(dplyr)
 
 day <- Sys.Date()
 dir <- ("data/")
@@ -38,16 +41,6 @@ table <-
     )
   )
 
-# table$Link <- str_replace_all(table$Link, " ", "")
-
 write_csv(
   table, file = paste0(dir, day, " weekly cran package table.csv")
 )
-# write_tableHTML(
-#   tableHTML(table), file = paste0(dir, day, " weekly cran package table.html")
-# )
-
-# zip(
-#   zipfile = "/home/vjvelascorios/Documentos/weekly cran packages/archive/archive.zip",
-#   files = list.files(dir, full.names = T)
-# )

@@ -1,22 +1,22 @@
 name: Run CRAN Package Analysis
 
-on: 
-  schedule: 
-    - cron:  '0 0 * * 0'  # Runs weekly on Sunday at midnight UTC
+on:
+  schedule:
+    - cron: '0 0 * * 0'  # Runs weekly on Sunday at midnight UTC
   workflow_dispatch:      # Allows manual triggering
 
 jobs:
   analyze-packages:
-    runs-on:  ubuntu-latest
-    permissions: 
+    runs-on: ubuntu-latest
+    permissions:
       contents: write      # Para poder hacer push
       issues: write        # Para crear issues en caso de fallo
-    
-    steps: 
+
+    steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name:  Update and install system dependencies
+      - name: Update and install system dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
@@ -29,7 +29,7 @@ jobs:
         uses: r-lib/actions/setup-r@v2
         with:
           r-version: 'release'
-          use-public-rspm: true  # Uses pre-compiled binaries!  
+          use-public-rspm: true  # Uses pre-compiled binaries!
 
       - name: Set R_LIBS_USER environment variable
         run: |
@@ -40,13 +40,18 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ env.R_LIBS_USER }}
-          key:  ${{ runner.os }}-r-${{ hashFiles('CRAN Package Tables.R') }}
+          # v2: invalida la cache vieja, que traia binarios de noble
+          # restaurados en un runner resolute.
+          key: ${{ runner.os }}-r-v2-${{ hashFiles('.github/workflows/automaticrun.yml', 'CRAN Package Tables.R') }}
           restore-keys: |
-            ${{ runner.os }}-r-
+            ${{ runner.os }}-r-v2-
 
       - name: Install required R packages
         run: |
-          Rscript -e 'install.packages(c("pacman","dplyr", "readr", "janitor", "tableHTML", "rvest", "knitr", "rmarkdown"), repos="https://packagemanager.posit.co/cran/__linux__/noble/latest", Ncpus=2)'
+          # Sin repos= fijo: setup-r con use-public-rspm ya deja configurado
+          # el repositorio de binarios de la distro del runner (antes estaba
+          # fijo a noble y ubuntu-latest ya es resolute: binarios incompatibles).
+          Rscript -e 'install.packages(c("dplyr", "readr", "janitor", "rvest"), Ncpus=2)'
 
       - name: Run R script
         run: Rscript "CRAN Package Tables.R"
@@ -58,16 +63,16 @@ jobs:
 
       - name: Commit and push changes
         run: |
-          git add  data/*.csv
+          git add data/*.csv
           git commit -m "Update CRAN analysis results" || echo "No changes to commit"
           git push
 
       - name: Upload analysis results
-        uses:  actions/upload-artifact@v4
+        uses: actions/upload-artifact@v4
         if: always()  # Run even if previous steps fail
         with:
           name: cran-analysis-results
-          path:  |
+          path: |
             data/*.csv
             *.log
             *.Rout
@@ -84,10 +89,10 @@ jobs:
             ./*.log
           retention-days: 7
 
-      - name:  Notify on failure
+      - name: Notify on failure
         if: failure()
         uses: actions/github-script@v6
-        with: 
+        with:
           script: |
             github.rest.issues.create({
               owner: context.repo.owner,
